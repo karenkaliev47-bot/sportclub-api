@@ -1,0 +1,105 @@
+// Схема БД спортивного клуба. Документация: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum MembershipType {
+  monthly // безлимитный абонемент на период
+  pack    // пакет посещений (visitsLeft)
+}
+
+enum MembershipStatus {
+  active
+  expired
+  frozen
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  email        String       @unique
+  name         String
+  passwordHash String
+  role         Role         @default(user)
+  createdAt    DateTime     @default(now())
+
+  memberships  Membership[]
+  visits       Visit[]
+
+  @@map("users")
+}
+
+model Trainer {
+  id             Int        @id @default(autoincrement())
+  fullName       String
+  specialization String
+  phone          String?
+  createdAt      DateTime   @default(now())
+
+  classes        GymClass[]
+
+  @@map("trainers")
+}
+
+// Занятие (в API: /api/classes). Модель названа GymClass, т.к. Class — зарезервированное слово JS.
+model GymClass {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  startsAt    DateTime
+  durationMin Int
+  capacity    Int
+  trainerId   Int
+  createdAt   DateTime @default(now())
+
+  trainer     Trainer  @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  visits      Visit[]
+
+  @@index([trainerId])
+  @@index([startsAt])
+  @@map("classes")
+}
+
+model Membership {
+  id         Int              @id @default(autoincrement())
+  userId     Int
+  type       MembershipType
+  startDate  DateTime
+  endDate    DateTime
+  visitsLeft Int?
+  status     MembershipStatus @default(active)
+  createdAt  DateTime         @default(now())
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visits     Visit[]
+
+  @@index([userId])
+  @@map("memberships")
+}
+
+// Запись пользователя на занятие / посещение
+model Visit {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  classId      Int
+  membershipId Int?
+  bookedAt     DateTime @default(now())
+
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymClass     GymClass    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  membership   Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, classId])
+  @@index([classId])
+  @@map("visits")
+}

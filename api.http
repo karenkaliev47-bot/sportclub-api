@@ -1,0 +1,112 @@
+# Расширение VS Code «REST Client». Нажмите «Send Request» над запросом.
+@host = http://localhost:3000/api
+
+### Проверка работы
+GET {{host}}/health
+
+### ---------- Публичные запросы (guest) ----------
+GET {{host}}/classes
+
+###
+GET {{host}}/classes?trainerId=1&search=йога&page=1&limit=5
+
+###
+GET {{host}}/classes/1
+
+###
+GET {{host}}/trainers
+
+###
+GET {{host}}/trainers/1/classes
+
+### ---------- Регистрация и вход ----------
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "email": "new@sportclub.kz", "name": "Новый Клиент", "password": "StrongPass1", "role": "admin" }
+
+### Вход admin (токен сохраняется в переменную adminToken)
+# @name loginAdmin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@sportclub.kz", "password": "Admin123!" }
+
+###
+@adminToken = {{loginAdmin.response.body.token}}
+
+### Вход user (anna)
+# @name loginUser
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "anna@sportclub.kz", "password": "User12345" }
+
+###
+@userToken = {{loginUser.response.body.token}}
+
+### ---------- Проверка 401 / 403 ----------
+# 401: нет токена
+GET {{host}}/visits
+
+###
+# 403: user не может создавать занятия
+POST {{host}}/classes
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "title": "Тест", "startsAt": "2026-12-20T10:00:00Z", "durationMin": 60, "capacity": 10, "trainerId": 1 }
+
+### 403: user не видит список пользователей
+GET {{host}}/users
+Authorization: Bearer {{userToken}}
+
+### 404: несуществующее занятие
+GET {{host}}/classes/999999
+### ---------- CRUD занятий (admin) ----------
+# @name createClass
+POST {{host}}/classes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Йога для начинающих", "description": "Мягкая практика", "startsAt": "2026-12-20T10:00:00Z", "durationMin": 60, "capacity": 15, "trainerId": 1 }
+
+###
+@classId = {{createClass.response.body.id}}
+
+###
+PATCH {{host}}/classes/{{classId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "capacity": 20 }
+
+###
+DELETE {{host}}/classes/{{classId}}
+Authorization: Bearer {{adminToken}}
+
+### ---------- Записи ----------
+POST {{host}}/visits
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "classId": 2 }
+
+###
+GET {{host}}/visits
+Authorization: Bearer {{userToken}}
+
+###
+GET {{host}}/memberships
+Authorization: Bearer {{userToken}}
+
+### ---------- Администрирование ----------
+GET {{host}}/users
+Authorization: Bearer {{adminToken}}
+
+###
+POST {{host}}/memberships
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "userId": 4, "type": "pack", "startDate": "2026-12-07", "endDate": "2027-03-07", "visitsLeft": 10 }
